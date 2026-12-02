@@ -4,6 +4,7 @@ import { collection, doc, serverTimestamp, writeBatch } from "firebase/firestore
 import { db } from "../firebase";
 import { formatarPreco } from "../utils/formatar";
 import { precoEfetivo } from "../utils/pedidos";
+import { formatarTelefone, formatarCep, formatarNumeroCasa, telefoneValido, cepValido, soNumeros } from "../utils/mascaras";
 
 export default function CarrinhoCliente({
   show,
@@ -41,11 +42,12 @@ export default function CarrinhoCliente({
     }
   }, [show]);
 
+  function aoDigitarTelefone(valor) { setClienteTelefone(formatarTelefone(valor)); }
+  function aoDigitarNumero(valor) { setNumero(formatarNumeroCasa(valor)); }
+
   async function buscarCepAutomatico(valorCep) {
-    const digitos = valorCep.replace(/\D/g, "").slice(0, 8);
-    const formatado =
-      digitos.length > 5 ? `${digitos.slice(0, 5)}-${digitos.slice(5)}` : digitos;
-    setCep(formatado);
+    const digitos = soNumeros(valorCep).slice(0, 8);
+    setCep(formatarCep(valorCep));
     setAvisoCep("");
 
     if (digitos.length !== 8) return;
@@ -58,6 +60,7 @@ export default function CarrinhoCliente({
         setAvisoCep("CEP não encontrado. Você pode preencher o endereço manualmente.");
         return;
       }
+      // CEP preenche SÓ rua/bairro/cidade. Número e complemento o cliente preenche.
       if (dadosCep.logradouro) setRua(dadosCep.logradouro);
       if (dadosCep.bairro) setBairro(dadosCep.bairro);
       if (dadosCep.localidade) {
@@ -95,10 +98,23 @@ export default function CarrinhoCliente({
     setErro("");
     if (!clienteNome.trim()) return setErro("Por favor, preencha o seu nome.");
 
+    // Telefone: só números (DDD + número). Letra é descartada na digitação e bloqueada aqui.
+    if (tipoPedido === "entrega" && !telefoneValido(clienteTelefone)) {
+      return setErro("Telefone inválido. Digite só números: DDD + número, ex.: (85) 99999-0000.");
+    }
+    if (tipoPedido === "retirada" && clienteTelefone.trim() && !telefoneValido(clienteTelefone)) {
+      return setErro("Telefone inválido. Digite só números: DDD + número, ex.: (85) 99999-0000.");
+    }
     let enderecoCompleto = null;
     if (tipoPedido === "entrega") {
       if (!rua.trim() || !numero.trim() || !bairro.trim() || !cidade.trim() || !clienteTelefone.trim()) {
         return setErro("Preencha todos os campos obrigatórios do endereço e telefone.");
+      }
+      if (!cepValido(cep)) {
+        return setErro("CEP inválido. Digite 8 números, ex.: 60000-000. Ao digitar, rua/bairro/cidade são preenchidos sozinhos.");
+      }
+      if (!soNumeros(numero)) {
+        return setErro("Número da casa inválido. Digite só números.");
       }
       enderecoCompleto = `${rua}, ${numero} - ${bairro}, ${cidade}`;
       if (complemento.trim()) enderecoCompleto += ` (${complemento})`;
@@ -259,7 +275,7 @@ export default function CarrinhoCliente({
                 <Form.Control type="text" placeholder="Seu nome" value={clienteNome} onChange={(e) => setClienteNome(e.target.value)} required />
               </Form.Group>
               <Form.Group className="mb-3" controlId="telRetirada">
-                <Form.Control type="tel" placeholder="Telefone" value={clienteTelefone} onChange={(e) => setClienteTelefone(e.target.value)} />
+                <Form.Control type="tel" inputMode="numeric" autoComplete="tel" placeholder="(85) 99999-0000 — só números" maxLength={15} value={clienteTelefone} onChange={(e) => aoDigitarTelefone(e.target.value)} />
               </Form.Group>
 
               <h6 className="mt-4 mb-2 d-flex align-items-center gap-2">
@@ -305,7 +321,7 @@ export default function CarrinhoCliente({
                 <Form.Control type="text" placeholder="Seu nome" value={clienteNome} onChange={(e) => setClienteNome(e.target.value)} required />
               </Form.Group>
               <Form.Group className="mb-3" controlId="telEntrega">
-                <Form.Control type="tel" placeholder="Telefone (WhatsApp)" value={clienteTelefone} onChange={(e) => setClienteTelefone(e.target.value)} required />
+                <Form.Control type="tel" inputMode="numeric" autoComplete="tel" placeholder="(85) 99999-0000 — só números" maxLength={15} value={clienteTelefone} onChange={(e) => aoDigitarTelefone(e.target.value)} required />
               </Form.Group>
             </div>
 
@@ -315,9 +331,10 @@ export default function CarrinhoCliente({
                 <div className="d-flex align-items-center gap-2">
                   <Form.Control
                     type="text"
-                    placeholder="CEP (digite 8 números para buscar a rua)"
+                    placeholder="CEP — 8 números, ex.: 60000-000"
                     value={cep}
                     onChange={(e) => buscarCepAutomatico(e.target.value)}
+                    inputMode="numeric" autoComplete="postal-code"
                     maxLength={9}
                   />
                   {buscandoCep && <Spinner animation="border" size="sm" />}
@@ -333,7 +350,7 @@ export default function CarrinhoCliente({
               <Row>
                 <Col xs={4}>
                   <Form.Group className="mb-3" controlId="numero">
-                    <Form.Control type="text" placeholder="Número" value={numero} onChange={(e) => setNumero(e.target.value)} required />
+                    <Form.Control type="text" inputMode="numeric" placeholder="Número — só números" maxLength={6} value={numero} onChange={(e) => aoDigitarNumero(e.target.value)} required />
                   </Form.Group>
                 </Col>
                 <Col xs={8}>

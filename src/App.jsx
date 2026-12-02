@@ -1,8 +1,10 @@
+import { useEffect } from "react";
 import Entregador from "./pages/Entregador";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { AuthProvider, useAuth } from "./contexts/AuthContext";
 import RotaProtegida from "./components/RotaProtegida";
 import { lerRestauranteAtual } from "./utils/RestauranteAtual";
+import { obterTemaSalvo, aplicarTema } from "./utils/tema";
 import Login from "./pages/Login";
 import Cadastro from "./pages/Cadastro";
 import CadastroRestaurante from "./pages/CadastroRestaurante";
@@ -18,36 +20,27 @@ import AlertaNotificacao from "./components/AlertaNotificacao";
 
 function Destino() {
   const { perfil } = useAuth();
-
-  if (["dono", "funcionario", "cozinha"].includes(perfil)) {
-    return <Navigate to="/painel" replace />;
-  }
+  if (["dono", "funcionario", "cozinha"].includes(perfil)) return <Navigate to="/painel" replace />;
   if (perfil === "cliente") {
     const ultimo = lerRestauranteAtual();
     return <Navigate to={ultimo ? `/r/${ultimo}` : "/cliente"} replace />;
   }
-  if (perfil === "entregador") {
-    return <Navigate to="/entregador" replace />;
-  }
+  if (perfil === "entregador") return <Navigate to="/entregador" replace />;
   return <Navigate to="/login" replace />;
 }
-
 function Inicio() {
   const { usuario } = useAuth();
-
   if (!usuario) {
     const ultimo = lerRestauranteAtual();
     return <Navigate to={ultimo ? `/r/${ultimo}` : "/login"} replace />;
   }
-
-  return (
-    <RotaProtegida>
-      <Destino />
-    </RotaProtegida>
-  );
+  return <RotaProtegida><Destino /></RotaProtegida>;
 }
 
 export default function App() {
+  // CORREÇÃO TEMA: aplica o tema salvo assim que o app abre.
+  // Antes, só o Dashboard aplicava. Quem caía direto em /entregador ficava sem data-cs-tema.
+  useEffect(() => { aplicarTema(obterTemaSalvo()); }, []);
   return (
     <BrowserRouter>
       <AuthProvider>
@@ -59,69 +52,14 @@ export default function App() {
           <Route path="/cadastro/cliente" element={<CadastroUsuario tipo="cliente" />} />
           <Route path="/convite/:restauranteId/:tipo" element={<CadastroUsuario />} />
           <Route path="/r/:restauranteId" element={<PaginaRestaurante />} />
-
           <Route path="/" element={<Inicio />} />
-
-          <Route
-            path="/painel"
-            element={
-              <RotaProtegida perfis={["dono", "funcionario", "cozinha"]}>
-                <Dashboard />
-              </RotaProtegida>
-            }
-          />
-          <Route
-            path="/painel/cardapio"
-            element={
-              <RotaProtegida perfis={["dono", "funcionario", "cozinha"]}>
-                <GestaoCardapio />
-              </RotaProtegida>
-            }
-          />
-          <Route
-            path="/painel/pedidos"
-            element={
-              <RotaProtegida perfis={["dono", "funcionario"]}>
-                <PainelPedidos />
-              </RotaProtegida>
-            }
-          />
-          <Route
-            path="/painel/mesas"
-            element={
-              <RotaProtegida perfis={["dono", "funcionario"]}>
-                <Mesas />
-              </RotaProtegida>
-            }
-          />
-          <Route
-            path="/painel/cozinha"
-            element={
-              <RotaProtegida perfis={["dono", "cozinha"]}>
-                <Cozinha />
-              </RotaProtegida>
-            }
-          />
-
-          <Route
-            path="/cliente"
-            element={
-              <RotaProtegida perfis={["cliente"]}>
-                <ClienteInicio />
-              </RotaProtegida>
-            }
-          />
-          
-          {/* Rota para carregar o componente Entregador */}
-          <Route
-            path="/entregador"
-            element={
-              <RotaProtegida perfis={["dono", "entregador"]}>
-                <Entregador />
-              </RotaProtegida>
-            }
-          />
-
+          <Route path="/painel" element={<RotaProtegida perfis={["dono", "funcionario", "cozinha"]}><Dashboard /></RotaProtegida>} />
+          <Route path="/painel/cardapio" element={<RotaProtegida perfis={["dono", "funcionario", "cozinha"]}><GestaoCardapio /></RotaProtegida>} />
+          <Route path="/painel/pedidos" element={<RotaProtegida perfis={["dono", "funcionario"]}><PainelPedidos /></RotaProtegida>} />
+          <Route path="/painel/mesas" element={<RotaProtegida perfis={["dono", "funcionario"]}><Mesas /></RotaProtegida>} />
+          <Route path="/painel/cozinha" element={<RotaProtegida perfis={["dono", "cozinha"]}><Cozinha /></RotaProtegida>} />
+          <Route path="/cliente" element={<RotaProtegida perfis={["cliente"]}><ClienteInicio /></RotaProtegida>} />
+          <Route path="/entregador" element={<RotaProtegida perfis={["dono", "entregador"]}><Entregador /></RotaProtegida>} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </AuthProvider>

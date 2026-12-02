@@ -1,0 +1,46 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAuth() { return request.auth != null; }
+    function tenhoCadastro() { return isAuth() && exists(/databases/$(database)/documents/usuarios/$(request.auth.uid)); }
+    function meuDoc() { return get(/databases/$(database)/documents/usuarios/$(request.auth.uid)); }
+    function meuPerfil() { return tenhoCadastro() ? meuDoc().data.perfil : null; }
+    function meuRestauranteId() { return tenhoCadastro() ? meuDoc().data.restauranteId : null; }
+    function souEquipe() { return tenhoCadastro() && meuPerfil() in ['dono','funcionario','cozinha','entregador']; }
+    function souDono() { return tenhoCadastro() && meuPerfil() == 'dono'; }
+    match /restaurantes/{id} {
+      allow get: if true; allow list: if isAuth();
+      allow create: if isAuth() && request.resource.data.donoId == request.auth.uid && request.resource.data.nome is string && request.resource.data.cnpj is string && request.resource.data.donoNome is string;
+      allow update: if souDono() && resource.data.donoId == request.auth.uid && request.resource.data.donoId == resource.data.donoId && request.resource.data.cnpj == resource.data.cnpj;
+      allow delete: if false;
+    }
+    match /usuarios/{uid} {
+      allow get: if isAuth() && (request.auth.uid == uid || (souEquipe() && resource.data.restauranteId == meuRestauranteId()));
+      allow list: if souEquipe();
+      allow create: if isAuth() && request.auth.uid == uid && request.resource.data.perfil in ['dono','funcionario','cozinha','entregador','cliente'] && request.resource.data.status == 'ativo' && request.resource.data.nome is string && request.resource.data.email is string && ((request.resource.data.perfil == 'cliente' && request.resource.data.restauranteId == null) || (request.resource.data.perfil != 'cliente' && request.resource.data.restauranteId is string));
+      allow update: if isAuth() && request.auth.uid == uid && request.resource.data.perfil == resource.data.perfil && request.resource.data.restauranteId == resource.data.restauranteId && request.resource.data.email == resource.data.email;
+      allow delete: if false;
+    }
+    match /cardapio/{id} {
+      allow get: if resource.data.disponivel == true || (souEquipe() && resource.data.restauranteId == meuRestauranteId());
+      allow list: if true;
+      allow create: if souEquipe() && meuPerfil() in ['dono','funcionario','cozinha'] && request.resource.data.restauranteId == meuRestauranteId() && request.resource.data.nome is string && request.resource.data.preco is number;
+      allow update: if souEquipe() && resource.data.restauranteId == meuRestauranteId() && request.resource.data.restauranteId == resource.data.restauranteId && (meuPerfil() == 'dono' || (meuPerfil() in ['funcionario','cozinha'] && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['disponivel'])));
+      allow delete: if souDono() && resource.data.restauranteId == meuRestauranteId();
+    }
+    match /mesas/{id} {
+      allow get, list: if souEquipe() && resource.data.restauranteId == meuRestauranteId();
+      allow create: if souEquipe() && meuPerfil() in ['dono','funcionario'] && request.resource.data.restauranteId == meuRestauranteId() && request.resource.data.numero is number;
+      allow update: if souEquipe() && resource.data.restauranteId == meuRestauranteId() && request.resource.data.restauranteId == resource.data.restauranteId;
+      allow delete: if souDono() && resource.data.restauranteId == meuRestauranteId();
+    }
+    match /pedidos/{id} {
+      allow get: if true;
+      allow list: if souEquipe() && resource.data.restauranteId == meuRestauranteId();
+      allow create: if request.resource.data.restauranteId is string && request.resource.data.status == 'recebido' && request.resource.data.tipo in ['mesa','retirada','entrega'] && request.resource.data.itens is list && request.resource.data.total is number && request.resource.data.clienteNome is string && request.resource.data.criadoPor in ['cliente','balcao','funcionario'] && ((request.auth == null && request.resource.data.criadoPor == 'cliente' && request.resource.data.entregadorId == null && request.resource.data.notaFiscal == null) || (isAuth() && (meuPerfil() == 'cliente' || souEquipe())));
+      allow update: if souEquipe() && resource.data.restauranteId == meuRestauranteId() && request.resource.data.restauranteId == resource.data.restauranteId && request.resource.data.itens == resource.data.itens && request.resource.data.total == resource.data.total && request.resource.data.clienteNome == resource.data.clienteNome && request.resource.data.criadoEm == resource.data.criadoEm && request.resource.data.status in ['recebido','em_preparo','pronto','saiu_entrega','finalizado','cancelado'];
+      allow delete: if false;
+    }
+    match /{document=**} { allow read, write: if false; }
+  }
+}

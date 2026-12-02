@@ -13,6 +13,7 @@ import { db } from "../firebase";
 import { useAuth } from "../contexts/AuthContext";
 import { formatarPreco } from "../utils/formatar";
 import { precoEfetivo } from "../utils/pedidos";
+import { formatarTelefone, formatarCep, formatarNumeroCasa, telefoneValido, cepValido, soNumeros } from "../utils/mascaras";
 
 function FormularioPedido({ restauranteId, mesaFixa, onHide, onCriado }) {
   const { usuario } = useAuth();
@@ -59,10 +60,8 @@ function FormularioPedido({ restauranteId, mesaFixa, onHide, onCriado }) {
   }, [restauranteId]);
 
   async function buscarCepAutomatico(valorCep) {
-    const digitos = valorCep.replace(/\D/g, "").slice(0, 8);
-    const formatado =
-      digitos.length > 5 ? `${digitos.slice(0, 5)}-${digitos.slice(5)}` : digitos;
-    setCep(formatado);
+    const digitos = soNumeros(valorCep).slice(0, 8);
+    setCep(formatarCep(valorCep));
     setAvisoCep("");
 
     if (digitos.length !== 8) return;
@@ -75,6 +74,7 @@ function FormularioPedido({ restauranteId, mesaFixa, onHide, onCriado }) {
         setAvisoCep("CEP não encontrado. Preencha o endereço manualmente.");
         return;
       }
+      // CEP preenche SÓ rua/bairro/cidade. Número e complemento quem preenche é quem está pedindo.
       if (dadosCep.logradouro) setRua(dadosCep.logradouro);
       if (dadosCep.bairro) setBairro(dadosCep.bairro);
       if (dadosCep.localidade) {
@@ -87,6 +87,8 @@ function FormularioPedido({ restauranteId, mesaFixa, onHide, onCriado }) {
     }
   }
 
+  function aoDigitarTelefone(valor) { setClienteTelefone(formatarTelefone(valor)); }
+  function aoDigitarNumero(valor) { setNumero(formatarNumeroCasa(valor)); }
   function ajustar(id, delta) {
     setQtds((q) => ({ ...q, [id]: Math.max(0, (q[id] || 0) + delta) }));
   }
@@ -108,10 +110,22 @@ function FormularioPedido({ restauranteId, mesaFixa, onHide, onCriado }) {
       return setErro("Informe o nome do cliente.");
     }
 
+    if (tipo === "entrega" && !telefoneValido(clienteTelefone)) {
+      return setErro("Telefone inválido. Digite só números: DDD + número, ex.: (85) 99999-0000.");
+    }
+    if (tipo !== "mesa" && tipo !== "entrega" && clienteTelefone.trim() && !telefoneValido(clienteTelefone)) {
+      return setErro("Telefone inválido. Digite só números: DDD + número, ex.: (85) 99999-0000.");
+    }
     let enderecoCompleto = null;
     if (tipo === "entrega") {
       if (!rua.trim() || !numero.trim() || !bairro.trim() || !cidade.trim() || !clienteTelefone.trim()) {
         return setErro("Informe telefone, rua, número, bairro e cidade para a entrega.");
+      }
+      if (!cepValido(cep)) {
+        return setErro("CEP inválido. Digite 8 números, ex.: 60000-000.");
+      }
+      if (!soNumeros(numero)) {
+        return setErro("Número da casa inválido. Digite só números.");
       }
       enderecoCompleto = `${rua.trim()}, ${numero.trim()} - ${bairro.trim()}, ${cidade.trim()}`;
       if (complemento.trim()) enderecoCompleto += ` (${complemento.trim()})`;
@@ -216,7 +230,7 @@ function FormularioPedido({ restauranteId, mesaFixa, onHide, onCriado }) {
                   <Form.Control
                     type="tel"
                     value={clienteTelefone}
-                    onChange={(e) => setClienteTelefone(e.target.value)}
+                    onChange={(e) => aoDigitarTelefone(e.target.value)}
                   />
                 </Form.Group>
               </Col>
@@ -256,7 +270,7 @@ function FormularioPedido({ restauranteId, mesaFixa, onHide, onCriado }) {
                       <Form.Control
                         type="text"
                         value={numero}
-                        onChange={(e) => setNumero(e.target.value)}
+                        onChange={(e) => aoDigitarNumero(e.target.value)}
                       />
                     </Form.Group>
                   </Col>

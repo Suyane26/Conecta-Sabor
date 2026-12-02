@@ -744,3 +744,44 @@ h1, h2, h3, h4, h5, h6, .navbar-brand {
   color: #991b1b;
   border-color: #fca5a5;
 }
+
+/* ---------- 10. Botões que seguem o tema (correção global) ---------- */
+/* Qualquer botão outline-light / outline-dark / light / dark / outline-secondary
+   fica visível no claro E no escuro, sem precisar trocar variant em cada tela.
+   Usa var(--cs-texto) e var(--cs-canvas), que já mudam com o tema. */
+.btn-outline-light,
+.btn-outline-dark {
+  --bs-btn-color: var(--cs-texto);
+  --bs-btn-border-color: var(--cs-borda-forte);
+  --bs-btn-hover-color: var(--cs-canvas);
+  --bs-btn-hover-bg: var(--cs-texto);
+  --bs-btn-hover-border-color: var(--cs-texto);
+  --bs-btn-active-color: var(--cs-canvas);
+  --bs-btn-active-bg: var(--cs-texto);
+  --bs-btn-active-border-color: var(--cs-texto);
+  --bs-btn-disabled-color: var(--cs-texto-mutado);
+  --bs-btn-disabled-border-color: var(--cs-borda);
+  --bs-btn-focus-shadow-rgb: 16, 185, 129;
+}
+.btn-light,
+.btn-dark {
+  --bs-btn-color: var(--cs-texto);
+  --bs-btn-bg: var(--cs-superficie-2);
+  --bs-btn-border-color: var(--cs-borda-forte);
+  --bs-btn-hover-color: var(--cs-texto);
+  --bs-btn-hover-bg: var(--cs-superficie-3);
+  --bs-btn-hover-border-color: var(--cs-borda-forte);
+  --bs-btn-active-color: var(--cs-texto);
+  --bs-btn-active-bg: var(--cs-superficie-3);
+  --bs-btn-active-border-color: var(--cs-borda-forte);
+  --bs-btn-disabled-color: var(--cs-texto-mutado);
+  --bs-btn-disabled-bg: var(--cs-superficie-2);
+  --bs-btn-disabled-border-color: var(--cs-borda);
+}
+/* outline-secondary já usava variável no texto, mas o hover era branco fixo — no claro sumia */
+.btn-outline-secondary {
+  --bs-btn-hover-color: var(--cs-texto);
+  --bs-btn-active-color: var(--cs-texto);
+}
+:root[data-cs-tema="light"] .btn-link { --bs-btn-color: #059669; --bs-btn-hover-color: #ea580c; }
+:root[data-cs-tema="dark"] .btn-link { --bs-btn-color: #4edea3; --bs-btn-hover-color: var(--cs-verde); }
